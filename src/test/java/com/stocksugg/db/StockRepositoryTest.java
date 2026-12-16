@@ -89,6 +89,41 @@ class StockRepositoryTest {
                 assertEquals(1_500_000L, rs.getLong("volume"));
                 assertEquals(1_200_000.0, rs.getDouble("vol20"), 0.001);
             }
+
+            // Split-style resync: overwrite OHLC + indicators, keep suggestions / row id.
+            List<StockRow> beforeResync = repository.findAllBars("AAPL");
+            long firstId;
+            try (ResultSet rs = stmt.executeQuery(
+                    "SELECT id FROM stock WHERE ticker = 'AAPL' AND \"date\" = '2026-07-15'")) {
+                assertTrue(rs.next());
+                firstId = rs.getLong("id");
+            }
+            assertEquals(1, repository.updateOhlcvAndIndicators("AAPL", List.of(
+                    new StockRow(
+                            "AAPL",
+                            LocalDate.parse("2026-07-15"),
+                            70.0f, 72.0f, 69.5f, 71.5f,
+                            70.5f, 70.0f, 69.0f, 68.0f, 60.0f,
+                            55f, 0.1f, 0.05f,
+                            4_500_000L, 3_600_000.0))));
+            List<StockRow> afterResync = repository.findAllBars("AAPL");
+            assertEquals(71.5f, afterResync.getFirst().close(), 0.001f);
+            assertEquals(4_500_000L, afterResync.getFirst().volume());
+            assertEquals(3_600_000.0, afterResync.getFirst().vol20(), 0.001);
+            assertEquals(55f, afterResync.getFirst().rsi14(), 0.001f);
+            assertEquals(beforeResync.getLast().close(), afterResync.getLast().close(), 0.001f);
+            try (ResultSet rs = stmt.executeQuery("""
+                    SELECT id, close, thesis, risks, suggestedAction
+                    FROM stock
+                    WHERE ticker = 'AAPL' AND "date" = '2026-07-15'
+                    """)) {
+                assertTrue(rs.next());
+                assertEquals(firstId, rs.getLong("id"));
+                assertEquals(71.5f, rs.getFloat("close"), 0.001f);
+                assertEquals("keep thesis", rs.getString("thesis"));
+                assertEquals("keep risks", rs.getString("risks"));
+                assertEquals("BUY", rs.getString("suggestedAction"));
+            }
         }
     }
 

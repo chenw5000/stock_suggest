@@ -6,10 +6,13 @@ import com.stocksugg.db.StockRepository.VolumeUpdate;
 import com.stocksugg.yahoo.YahooFinanceClient;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Downloads Yahoo daily bars, computes indicators, and saves rows into the database.
@@ -62,6 +65,74 @@ public final class StockDataImporter {
         LocalDate first = toSave.getFirst().date();
         LocalDate last = toSave.getLast().date();
         return repository.replaceRange(ticker.toUpperCase(), first, last, toSave);
+    }
+
+    /**
+     * Re-downloads Yahoo OHLCV for every stored trading day of {@code ticker}, recomputes
+     * indicators (including {@code vol20}), and overwrites those columns on existing rows.
+     * Row ids and Gemini suggestions are preserved. Also inserts any Yahoo dates that are
+     * missing between the first stored day and the last complete session (e.g. after a split
+     * left a gap).
+     *
+     * @return number of stock rows updated or inserted
+     */
+    public int resyncOhlcv(String ticker) throws Exception {
+        String symbol = ticker.trim().toUpperCase(Locale.ROOT);
+        List<StockRow> existing = repository.findAllBars(symbol);
+        if (existing.isEmpty()) {
+            System.out.println(symbol + ": no stored rows; skipped OHLCV resync.");
+            return 0;
+        }
+
+        LocalDate first = existing.getFirst().date();
+        LocalDate lastComplete = MarketSession.lastCompleteSessionDate();
+        LocalDate fetchFrom = first.minusDays(LOOKBACK_CALENDAR_DAYS);
+        LocalDate fetchToExclusive = lastComplete.plusDays(1);
+
+        System.out.println(symbol + ": resyncing OHLCV + indicators from Yahoo "
+                + fetchFrom + " .. " + lastComplete
+                + " (" + existing.size() + " stored day(s)) …");
+        List<StockBar> bars = yahoo.downloadDailyBars(symbol, fetchFrom, fetchToExclusive);
+        List<StockRow> enriched = TechnicalIndicators.enrich(bars);
+
+        Map<LocalDate, StockRow> byDate = new LinkedHashMap<>();
+        for (StockRow row : enriched) {
+            byDate.put(row.date(), row);
+        }
+
+        List<StockRow> toUpdate = new ArrayList<>();
+        int missingOnYahoo = 0;
+        for (StockRow row : existing) {
+            StockRow fresh = byDate.get(row.date());
+            if (fresh == null) {
+                missingOnYahoo++;
+                continue;
+            }
+            toUpdate.add(fresh);
+        }
+
+        int updated = repository.updateOhlcvAndIndicators(symbol, toUpdate);
+
+        Set<LocalDate> existingDates = new HashSet<>();
+        for (StockRow row : existing) {
+            existingDates.add(row.date());
+        }
+        List<StockRow> toInsert = enriched.stream()
+                .filter(row -> !row.date().isBefore(first))
+                .filter(row -> !row.date().isAfter(lastComplete))
+                .filter(row -> !existingDates.contains(row.date()))
+                .toList();
+        int inserted = 0;
+        if (!toInsert.isEmpty()) {
+            LocalDate insertFirst = toInsert.getFirst().date();
+            LocalDate insertLast = toInsert.getLast().date();
+            inserted = repository.replaceRange(symbol, insertFirst, insertLast, toInsert);
+        }
+
+        System.out.println(symbol + ": resync updated " + updated + " row(s), inserted "
+                + inserted + " missing day(s)"
+                + (missingOnYahoo == 0 ? "" : ", " + missingOnYahoo + " stored day(s) missing on Yahoo"));
+        return updated + inserted;
     }
 
     /**

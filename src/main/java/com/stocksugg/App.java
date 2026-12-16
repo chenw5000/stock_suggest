@@ -547,6 +547,33 @@ public class App {
     }
 
     /**
+     * Re-downloads Yahoo OHLCV, recomputes indicators, and overwrites those columns on existing
+     * rows (preserves suggestions). Use after a split when historical prices need adjusting.
+     */
+    private static void runResyncOhlcv(String tickerOrNull) {
+        List<String> tickers = tickerOrNull == null || tickerOrNull.isBlank()
+                ? TickerList.loadFromAdmin()
+                : List.of(tickerOrNull.trim().toUpperCase(Locale.ROOT));
+        System.out.println("Resyncing OHLCV + indicators for: " + tickers);
+        int total = 0;
+        try (Database db = new Database()) {
+            StockDataImporter importer = new StockDataImporter(db);
+            for (String ticker : tickers) {
+                try {
+                    total += importer.resyncOhlcv(ticker);
+                } catch (Exception e) {
+                    System.err.println(ticker + ": OHLCV resync failed: " + e.getMessage());
+                    e.printStackTrace();
+                }
+            }
+            System.out.println("OHLCV resync complete: " + total + " row(s) updated/inserted.");
+        } catch (Exception e) {
+            System.err.println("OHLCV resync failed: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    /**
      * Loads {@link InsiderImpactService#REQUIRED_BARS} OHLCV bars ending on {@code asOf} and
      * posts them to the local insiderTrans impact API.
      */
@@ -698,6 +725,7 @@ public class App {
         boolean backtest = argList.contains("--backtest");
         boolean optimize = argList.contains("--optimize");
         boolean updateVolume = argList.contains("--update-volume");
+        boolean resyncOhlcv = argList.contains("--resync-ohlcv");
         boolean performance = argList.contains("--performance");
         boolean performanceBackfill = argList.contains("--performance-backfill");
         boolean promptSetup = argList.contains("--prompt-setup");
@@ -770,6 +798,11 @@ public class App {
             runUpdateVolume(ticker.isBlank() ? null : ticker);
         }
 
+        if (resyncOhlcv) {
+            String ticker = argValue(argList, "--ticker", "");
+            runResyncOhlcv(ticker.isBlank() ? null : ticker);
+        }
+
         if (backfill) {
             String ticker = argValue(argList, "--ticker", "AAPL");
             LocalDate from = LocalDate.parse(argValue(argList, "--from", "2026-07-01"));
@@ -813,7 +846,7 @@ public class App {
             return;
         }
 
-        if (!runBatch && !backfill && !backtest && !optimize && !updateVolume
+        if (!runBatch && !backfill && !backtest && !optimize && !updateVolume && !resyncOhlcv
                 && !performance && !performanceBackfill && !promptSetup && !promptCreate
                 && !promptBackfill && !promptScore && !insiderImpact) {
             System.out.println("Nothing to run. Options:");
@@ -821,6 +854,9 @@ public class App {
             System.out.println("      --param-id=1      tuning_params.id (num_date_point → lookback); default 1");
             System.out.println("  --update-volume      download Yahoo volume and compute vol20 on existing rows");
             System.out.println("      --ticker=AAPL     one ticker; omit for the whole admin watchlist");
+            System.out.println("  --resync-ohlcv       re-download Yahoo OHLCV + recompute indicators (keeps suggestions)");
+            System.out.println("      --ticker=SOXX     one ticker; omit for the whole admin watchlist");
+            System.out.println("                       use after a split when historical prices need adjusting");
             System.out.println("  --backfill           Gemini backfill for historical days");
             System.out.println("      --ticker=AAPL --from=2026-07-01 --to=2026-07-14 --param-id=1");
             System.out.println("  --backtest           suggestion-driven long-only backtest");

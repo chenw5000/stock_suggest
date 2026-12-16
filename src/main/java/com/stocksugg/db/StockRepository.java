@@ -242,6 +242,25 @@ public final class StockRepository {
             WHERE ticker = ? AND "date" = ?
             """;
 
+    private static final String UPDATE_OHLCV_INDICATORS = """
+            UPDATE stock
+            SET open = ?,
+                high = ?,
+                low = ?,
+                close = ?,
+                volume = ?,
+                vol20 = ?,
+                ma5 = ?,
+                ma10 = ?,
+                ma20 = ?,
+                ma50 = ?,
+                ma200 = ?,
+                rsi14 = ?,
+                chandeMmt = ?,
+                chalkinMF = ?
+            WHERE ticker = ? AND "date" = ?
+            """;
+
     private final Connection connection;
 
     public StockRepository(Database database) {
@@ -402,6 +421,55 @@ public final class StockRepository {
 
     /** Volume fields written by {@link #updateVolumeAndVol20}. */
     public record VolumeUpdate(Long volume, Double vol20) {}
+
+    /**
+     * Overwrites OHLC, volume, and indicator columns for existing dates. Row ids and suggestion
+     * fields (legacy columns or {@code suggestions} table) are left unchanged — use after a
+     * split when Yahoo's series has been adjusted.
+     */
+    public int updateOhlcvAndIndicators(String ticker, List<StockRow> rows) throws SQLException {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+
+        boolean previous = connection.getAutoCommit();
+        connection.setAutoCommit(false);
+        try (PreparedStatement update = connection.prepareStatement(UPDATE_OHLCV_INDICATORS)) {
+            String symbol = ticker.toUpperCase();
+            for (StockRow row : rows) {
+                setFloat(update, 1, row.open());
+                setFloat(update, 2, row.high());
+                setFloat(update, 3, row.low());
+                setFloat(update, 4, row.close());
+                setLong(update, 5, row.volume());
+                setDouble(update, 6, row.vol20());
+                setFloat(update, 7, row.ma5());
+                setFloat(update, 8, row.ma10());
+                setFloat(update, 9, row.ma20());
+                setFloat(update, 10, row.ma50());
+                setFloat(update, 11, row.ma200());
+                setFloat(update, 12, row.rsi14());
+                setFloat(update, 13, row.chandeMmt());
+                setFloat(update, 14, row.chalkinMF());
+                update.setString(15, symbol);
+                update.setString(16, row.date().toString());
+                update.addBatch();
+            }
+            int updated = 0;
+            for (int count : update.executeBatch()) {
+                if (count > 0 || count == Statement.SUCCESS_NO_INFO) {
+                    updated++;
+                }
+            }
+            connection.commit();
+            return updated;
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(previous);
+        }
+    }
 
     /**
      * Updates only {@code rsi14} for the supplied dates. A null value clears RSI for warm-up rows.
