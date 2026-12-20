@@ -113,6 +113,7 @@ public final class Database implements AutoCloseable {
                 """);
         // Existing installs may still have VARCHAR(155); widen for long TICKERS lists.
         stmt.execute("ALTER TABLE admin ALTER COLUMN \"value\" TYPE TEXT");
+        initWatchlist(stmt);
         initTuningAndSuggestionsPostgres(stmt);
     }
 
@@ -166,6 +167,7 @@ public final class Database implements AutoCloseable {
         } catch (SQLException ignored) {
             // Fresh TEXT column or dialect difference — CREATE IF NOT EXISTS already covers new DBs.
         }
+        initWatchlist(stmt);
         initTuningAndSuggestionsH2(stmt);
     }
 
@@ -480,6 +482,96 @@ public final class Database implements AutoCloseable {
     /** Returns true if the {@code strategy_optimize} table exists. */
     public boolean strategyOptimizeTableExists() throws SQLException {
         return tableExists(postgres ? "strategy_optimize" : "STRATEGY_OPTIMIZE");
+    }
+
+    /** Returns true if the {@code watchlist} table exists. */
+    public boolean watchlistTableExists() throws SQLException {
+        return tableExists(postgres ? "watchlist" : "WATCHLIST");
+    }
+
+    /** Returns true if the {@code category} table exists. */
+    public boolean categoryTableExists() throws SQLException {
+        return tableExists(postgres ? "category" : "CATEGORY");
+    }
+
+    /** Returns true if the {@code watchlist_category} table exists. */
+    public boolean watchlistCategoryTableExists() throws SQLException {
+        return tableExists(postgres ? "watchlist_category" : "WATCHLIST_CATEGORY");
+    }
+
+    /**
+     * Many-to-many watchlist and category tables. One ticker can belong to multiple categories;
+     * deleting a ticker or category removes only its join rows (stock history stays intact).
+     */
+    private static void initWatchlist(Statement stmt) throws SQLException {
+        stmt.execute("""
+                CREATE TABLE IF NOT EXISTS watchlist (
+                    ticker VARCHAR(10) PRIMARY KEY,
+                    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                    sort_order INTEGER,
+                    notes TEXT
+                )
+                """);
+        stmt.execute("""
+                CREATE TABLE IF NOT EXISTS category (
+                    id VARCHAR(32) PRIMARY KEY,
+                    label VARCHAR(64) NOT NULL,
+                    sort_order INTEGER
+                )
+                """);
+        stmt.execute("""
+                CREATE TABLE IF NOT EXISTS watchlist_category (
+                    ticker VARCHAR(10) NOT NULL REFERENCES watchlist(ticker) ON DELETE CASCADE,
+                    category_id VARCHAR(32) NOT NULL REFERENCES category(id) ON DELETE CASCADE,
+                    PRIMARY KEY (ticker, category_id)
+                )
+                """);
+        stmt.execute("""
+                CREATE INDEX IF NOT EXISTS watchlist_category_cat_idx
+                ON watchlist_category (category_id)
+                """);
+        seedWatchlistFromAdmin(stmt);
+    }
+
+    /**
+     * One-time migration: when {@code watchlist} is empty and {@code admin.TICKERS} is populated,
+     * copy those symbols into {@code watchlist} preserving order.
+     */
+    private static void seedWatchlistFromAdmin(Statement stmt) throws SQLException {
+        try (var rs = stmt.executeQuery("SELECT COUNT(*) FROM watchlist")) {
+            if (rs.next() && rs.getInt(1) > 0) {
+                return;
+            }
+        }
+        String raw = null;
+        try (var rs = stmt.executeQuery("SELECT \"value\" FROM admin WHERE \"key\" = 'TICKERS'")) {
+            if (rs.next()) {
+                raw = rs.getString(1);
+            }
+        }
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            String ticker = part.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!ticker.isEmpty() && ticker.matches("[A-Z][A-Z0-9.\\-]{0,9}")) {
+                seen.add(ticker);
+            }
+        }
+        if (seen.isEmpty()) {
+            return;
+        }
+        try (var ps = stmt.getConnection().prepareStatement(
+                "INSERT INTO watchlist (ticker, enabled, sort_order) VALUES (?, TRUE, ?)")) {
+            int order = 1;
+            for (String ticker : seen) {
+                ps.setString(1, ticker);
+                ps.setInt(2, order++);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
     }
 
     private boolean tableExists(String tablePattern) throws SQLException {

@@ -1,6 +1,7 @@
 (function () {
   const CARDS_PER_ROW = 6;
   const TREND_DAYS = 30;
+  const UNASSIGNED = "__UNASSIGNED__";
   const ACTION_SCORE = { BUY: 1, HOLD: 0, SELL: -1, AVOID_HIGH: 2, AVOID_LOW: -2, AVOID: -2 };
   const ACTION_LABEL = {
     AVOID_HIGH: "AVOID (overextended, take profit)",
@@ -13,6 +14,7 @@
 
   const params = new URLSearchParams(window.location.search);
   const dateInput = document.getElementById("date");
+  const categorySelect = document.getElementById("category");
   const DEFAULT_PARAM_ID = "1";
   const meta = document.getElementById("meta");
   const daySummaryEl = document.getElementById("day-summary");
@@ -21,6 +23,12 @@
   const table = document.getElementById("summary-table");
   const tbody = document.getElementById("summary-body");
   const detailLink = document.getElementById("detail-link");
+
+  let allRows = [];
+  let loadedDate = null;
+  let categories = [];
+  let categoriesByTicker = new Map();
+  let selectedCategory = (params.get("category") || "").trim();
 
   /** Local yyyy-MM-dd; before 14:00 use yesterday (suggestions usually not ready yet). */
   function defaultSuggestDate(now = new Date()) {
@@ -38,12 +46,20 @@
   if (dateInput) {
     dateInput.value = date;
   }
-  document.title = "StockSugg — summary " + date;
-  if (detailLink) {
+  function updateDetailLink(isoDate) {
+    if (!detailLink) {
+      return;
+    }
     const url = new URL("suggest.html", window.location.href);
-    url.searchParams.set("date", date);
+    url.searchParams.set("date", isoDate);
+    if (selectedCategory) {
+      url.searchParams.set("category", selectedCategory);
+    }
     detailLink.href = url.pathname + url.search;
   }
+
+  document.title = "StockSugg — summary " + date;
+  updateDetailLink(date);
 
   /** Resolve prev/next trading day from DB (skips weekends/holidays with no stock rows). */
   function shiftDate(isoDate, deltaDays) {
@@ -78,6 +94,9 @@
   function goToDate(isoDate) {
     const url = new URL("suggest-summary.html", window.location.href);
     url.searchParams.set("date", isoDate);
+    if (selectedCategory) {
+      url.searchParams.set("category", selectedCategory);
+    }
     window.location.href = url.pathname + url.search;
   }
 
@@ -356,10 +375,106 @@
     meta.textContent = "Date: " + date;
   }
 
-  meta.textContent = "Date: " + date + " · loading…";
+  function rowMatchesCategory(row, catId) {
+    if (!catId) {
+      return true;
+    }
+    const ticker = (row.ticker || "").toUpperCase();
+    const assigned = categoriesByTicker.get(ticker);
+    if (catId === UNASSIGNED) {
+      return !assigned || assigned.size === 0;
+    }
+    return !!assigned && assigned.has(catId);
+  }
 
-  fetch(apiUrl(date), { headers: { Accept: "application/json" } })
-    .then(async (response) => {
+  function categoryLabel(catId) {
+    if (catId === UNASSIGNED) {
+      return "Unassigned";
+    }
+    const found = categories.find((c) => c.id === catId);
+    return found ? found.label : catId;
+  }
+
+  function populateCategorySelect() {
+    if (!categorySelect) {
+      return;
+    }
+    const counts = new Map();
+    let unassignedCount = 0;
+    for (const row of allRows) {
+      const assigned = categoriesByTicker.get((row.ticker || "").toUpperCase());
+      if (!assigned || assigned.size === 0) {
+        unassignedCount++;
+      } else {
+        for (const id of assigned) {
+          counts.set(id, (counts.get(id) || 0) + 1);
+        }
+      }
+    }
+
+    const options = [
+      '<option value="">All categories (' + allRows.length + ")</option>",
+      '<option value="' + UNASSIGNED + '">Unassigned (' + unassignedCount + ")</option>"
+    ];
+    for (const c of categories) {
+      const n = counts.get(c.id) || 0;
+      options.push(
+        '<option value="' + escapeHtml(c.id) + '">' +
+        escapeHtml(c.label) + " (" + n + ")</option>"
+      );
+    }
+    categorySelect.innerHTML = options.join("");
+
+    if (selectedCategory && selectedCategory !== UNASSIGNED) {
+      const match = categories.find(
+        (c) => c.id.toUpperCase() === selectedCategory.toUpperCase()
+      );
+      selectedCategory = match ? match.id : "";
+    }
+    if ([...categorySelect.options].some((o) => o.value === selectedCategory)) {
+      categorySelect.value = selectedCategory;
+    } else {
+      selectedCategory = "";
+      categorySelect.value = "";
+    }
+  }
+
+  function applyFilter() {
+    const filtered = allRows.filter((row) => rowMatchesCategory(row, selectedCategory));
+    const displayDate = loadedDate || date;
+    if (selectedCategory) {
+      const label = categoryLabel(selectedCategory);
+      meta.textContent =
+        "Date: " + displayDate + " · " + filtered.length + " of " + allRows.length +
+        " ticker(s) · " + label;
+      emptyEl.textContent = 'No stock rows found for this date in "' + label + '".';
+    } else {
+      meta.textContent = "Date: " + displayDate + " · " + allRows.length + " ticker(s)";
+      emptyEl.textContent = "No stock rows found for this date.";
+    }
+    updateDetailLink(displayDate);
+    renderDaySummary(daySummary(filtered));
+    daySummaryEl.hidden = filtered.length === 0;
+    renderRows(filtered);
+  }
+
+  if (categorySelect) {
+    categorySelect.addEventListener("change", () => {
+      selectedCategory = categorySelect.value;
+      const url = new URL(window.location.href);
+      url.searchParams.set("date", dateInput ? dateInput.value || date : date);
+      if (selectedCategory) {
+        url.searchParams.set("category", selectedCategory);
+      } else {
+        url.searchParams.delete("category");
+      }
+      window.history.replaceState(null, "", url.pathname + url.search);
+      applyFilter();
+    });
+  }
+
+  function fetchJson(url) {
+    return fetch(url, { headers: { Accept: "application/json" } }).then(async (response) => {
       const text = await response.text();
       let data = null;
       try {
@@ -372,19 +487,37 @@
         throw new Error(msg);
       }
       return data;
-    })
-    .then((data) => {
+    });
+  }
+
+  meta.textContent = "Date: " + date + " · loading…";
+
+  const watchlistUrl = new URL("api/watchlist", window.location.href).toString();
+  Promise.all([
+    fetchJson(apiUrl(date)),
+    fetchJson(watchlistUrl).catch(() => null)
+  ])
+    .then(([data, watchlist]) => {
       errorEl.hidden = true;
-      meta.textContent = "Date: " + data.date + " · " + data.count + " ticker(s)";
-      const rows = data.rows || [];
-      rows.forEach((row) => {
+      loadedDate = data.date;
+      allRows = data.rows || [];
+      allRows.forEach((row) => {
         row.actionKey = dayActionKey(row, data.date);
         row.actionDirection = actionDirection(row.recentActions, data.date);
         row.actionChange = actionChange(row.actionDirection);
       });
-      renderDaySummary(daySummary(rows));
-      daySummaryEl.hidden = rows.length === 0;
-      renderRows(rows);
+      if (watchlist) {
+        categories = watchlist.categories || [];
+        categoriesByTicker = new Map();
+        for (const item of watchlist.items || []) {
+          categoriesByTicker.set(
+            (item.ticker || "").toUpperCase(),
+            new Set(item.categories || [])
+          );
+        }
+      }
+      populateCategorySelect();
+      applyFilter();
     })
     .catch((err) => {
       showError("Failed to load suggestions: " + err.message);

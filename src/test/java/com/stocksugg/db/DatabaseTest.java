@@ -121,4 +121,29 @@ class DatabaseTest {
             }
         }
     }
+
+    @Test
+    void createsWatchlistAndCategoryTablesAndSeedsFromAdmin() throws Exception {
+        String url = "jdbc:h2:mem:watchlist_schema;DB_CLOSE_DELAY=-1";
+        try (Database db = new Database(url)) {
+            assertTrue(db.watchlistTableExists());
+            assertTrue(db.categoryTableExists());
+            assertTrue(db.watchlistCategoryTableExists());
+
+            new AdminRepository(db).upsert("TICKERS", "aapl, msft, AAPL, nvda");
+        }
+
+        // Opening again triggers schema init against existing admin.TICKERS when watchlist is empty.
+        try (Database db = new Database(url)) {
+            WatchlistRepository repo = new WatchlistRepository(db);
+            assertEquals(java.util.List.of("AAPL", "MSFT", "NVDA"), repo.findEnabledTickers());
+
+            // Once watchlist is populated, reopening must not duplicate or overwrite rows.
+            repo.deleteItem("MSFT");
+        }
+        try (Database db = new Database(url)) {
+            WatchlistRepository repo = new WatchlistRepository(db);
+            assertEquals(java.util.List.of("AAPL", "NVDA"), repo.findEnabledTickers());
+        }
+    }
 }

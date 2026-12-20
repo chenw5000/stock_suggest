@@ -965,3 +965,183 @@ table.wf-table {
   }
   .summary-header .date-form { justify-self: start; }
 }
+
+/* ----- Watchlist & categories ----- */
+
+.wl-panel {
+  margin: 1.25rem 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 92%, black);
+}
+
+.wl-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.wl-panel-head .section-title { margin-bottom: 0; }
+.wl-hint { margin: 0; font-size: 0.82rem; }
+.wl-count { margin: 0.65rem 0 0.45rem; font-size: 0.85rem; }
+.wl-muted { color: var(--muted); font-size: 0.82rem; }
+.wl-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.84rem; }
+
+.wl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.wl-inline-form,
+.wl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+}
+
+.wl-inline-form { margin-bottom: 0.75rem; }
+.wl-toolbar .wl-inline-form { margin-bottom: 0; }
+
+.wl-inline-form label,
+.wl-check-label {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.wl-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.wl-input,
+.wl-inline-form input[type="text"],
+.wl-inline-form input[type="number"],
+.wl-filters input[type="search"],
+.wl-filters select,
+.wl-bulk select,
+.wl-bulk input[type="text"] {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.4rem 0.55rem;
+  font: inherit;
+  font-size: 0.86rem;
+  color-scheme: dark;
+}
+
+.wl-ticker-input { width: 6.5rem; text-transform: uppercase; }
+.wl-notes-input { width: 14rem; }
+.wl-num-input { width: 5rem; }
+.wl-filters input[type="search"] { width: 13.5rem; }
+
+.wl-bulk {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  background: color-mix(in srgb, var(--panel) 65%, black);
+}
+
+.wl-bulk summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.86rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+.wl-bulk-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.wl-bulk-body input[type="text"] { flex: 1 1 18rem; min-width: 12rem; }
+.wl-bulk-actions { display: flex; gap: 0.4rem; }
+
+.wl-secondary-btn {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+.wl-secondary-btn:hover { background: var(--detail); }
+
+.wl-table { min-width: 0; width: 100%; }
+.wl-items-table { min-width: 820px; }
+.wl-table th,
+.wl-table td { text-align: left; vertical-align: middle; }
+.wl-table td.wl-center { text-align: center; }
+
+.wl-ticker-cell { font-weight: 700; white-space: nowrap; }
+.wl-ticker-cell a { color: var(--accent); text-decoration: none; }
+.wl-ticker-cell a:hover { text-decoration: underline; }
+
+.wl-disabled-row td.wl-ticker-cell a,
+.wl-disabled-row .wl-chip { opacity: 0.5; }
+
+.wl-chips-cell { white-space: normal; min-width: 18rem; }
+.wl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.wl-chip {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.18rem 0.6rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.wl-chip:hover {
+  border-color: #3d5a73;
+  color: var(--text);
+}
+
+.wl-chip.active {
+  background: #1e3a4f;
+  color: var(--accent);
+  border-color: #3a7ca5;
+}
+
+.wl-chip:disabled { opacity: 0.5; cursor: wait; }
+
+.wl-notes-cell { min-width: 12rem; width: 22%; }
+.wl-notes-edit { width: 100%; }
+.wl-cat-label-edit { width: 14rem; }
+
+.wl-count-link {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.1rem 0.55rem;
+  cursor: pointer;
+}
+
+.wl-count-link:hover { background: var(--detail); }

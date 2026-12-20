@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StockSugg — watchlist</title>
+  <link rel="stylesheet" href="css/suggest.css?v=20261217">
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div>
+        <h1>Watchlist &amp; categories</h1>
+        <p class="meta" id="meta">Loading…</p>
+      </div>
+      <div class="admin-batch">
+        <button type="button" id="import-admin-btn">Import from admin TICKERS</button>
+      </div>
+    </header>
+
+    <p class="error" id="error" hidden></p>
+    <p class="status" id="status" hidden></p>
+
+    <section class="wl-panel">
+      <div class="wl-panel-head">
+        <h2 class="section-title">Categories</h2>
+        <p class="meta wl-hint">Click a ticker count to filter the watchlist below. ID is derived from the label if left blank (e.g. <code>Mega Cap</code> → <code>MEGA_CAP</code>).</p>
+      </div>
+
+      <form id="category-form" class="wl-inline-form">
+        <label for="cat-label">Label</label>
+        <input id="cat-label" type="text" required maxlength="64" placeholder="Mega Cap" autocomplete="off">
+        <label for="cat-id">ID</label>
+        <input id="cat-id" type="text" maxlength="32" placeholder="auto" autocomplete="off" spellcheck="false">
+        <label for="cat-order">Order</label>
+        <input id="cat-order" type="number" class="wl-num-input" placeholder="auto">
+        <button type="submit" class="update-btn">Add category</button>
+      </form>
+
+      <div class="table-wrap">
+        <p class="empty" id="cat-empty" hidden>No categories yet. Add one above (e.g. BASIC, MEGA_CAP, TECH).</p>
+        <table id="category-table" class="wl-table wl-cat-table" hidden>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Label</th>
+              <th>Order</th>
+              <th>Tickers</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="category-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="wl-panel">
+      <div class="wl-panel-head">
+        <h2 class="section-title">Watchlist tickers</h2>
+        <p class="meta wl-hint">Toggle a category chip or Enabled to save immediately. Removing a ticker only removes it from the watchlist (price history and suggestions stay in the DB).</p>
+      </div>
+
+      <div class="wl-toolbar">
+        <form id="ticker-form" class="wl-inline-form">
+          <label for="new-ticker">Add ticker</label>
+          <input id="new-ticker" type="text" required maxlength="10" class="wl-ticker-input" placeholder="AAPL" autocomplete="off" spellcheck="false">
+          <input id="new-notes" type="text" maxlength="1000" class="wl-notes-input" placeholder="Optional notes" autocomplete="off">
+          <button type="submit" class="update-btn">Add</button>
+        </form>
+
+        <div class="wl-filters">
+          <input id="filter-search" type="search" placeholder="Filter ticker or notes…" autocomplete="off" spellcheck="false">
+          <select id="filter-category" aria-label="Filter by category">
+            <option value="">All categories</option>
+          </select>
+          <select id="filter-enabled" aria-label="Filter by status">
+            <option value="all">All statuses</option>
+            <option value="enabled">Enabled only</option>
+            <option value="disabled">Disabled only</option>
+          </select>
+        </div>
+      </div>
+
+      <details class="wl-bulk" id="bulk-panel">
+        <summary>Bulk assign / remove category</summary>
+        <div class="wl-bulk-body">
+          <select id="bulk-category" aria-label="Category for bulk action">
+            <option value="">Select category…</option>
+          </select>
+          <input id="bulk-tickers" type="text" placeholder="AAPL, MSFT, NVDA (comma or space separated)" autocomplete="off" spellcheck="false">
+          <button type="button" id="bulk-fill-visible" class="update-btn wl-secondary-btn">Use visible</button>
+          <label class="wl-check-label">
+            <input type="checkbox" id="bulk-add-missing"> Add missing tickers
+          </label>
+          <div class="wl-bulk-actions">
+            <button type="button" id="bulk-assign-btn" class="update-btn">Assign</button>
+            <button type="button" id="bulk-remove-btn" class="delete-btn">Remove</button>
+          </div>
+        </div>
+      </details>
+
+      <p class="meta wl-count" id="wl-count"></p>
+
+      <div class="table-wrap">
+        <p class="empty" id="wl-empty" hidden>No matching tickers.</p>
+        <table id="watchlist-table" class="wl-table wl-items-table" hidden>
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Enabled</th>
+              <th>Categories</th>
+              <th>Order</th>
+              <th>Notes</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="watchlist-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="meta">
+      <a href="index.html">← Home</a>
+      · <a href="suggest.html">Suggestions</a>
+      · <a href="suggest-summary.html">Summary</a>
+      · <a href="history.html">History</a>
+      · <a href="backtest.html">Backtest</a>
+      · <a href="performance.html">Weekly performance</a>
+      · <a href="walkforward.html">Walk-forward</a>
+      · <a href="admin.html">Admin</a>
+    </p>
+  </main>
+  <script src="js/watchlist.js?v=20261217"></script>
+</body>
+</html>

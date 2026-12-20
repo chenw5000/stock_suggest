@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>StockSugg — suggestion summary</title>
-  <link rel="stylesheet" href="css/suggest.css?v=20261007">
+  <link rel="stylesheet" href="css/suggest.css?v=20261217">
 </head>
 <body>
   <main>
@@ -15,6 +15,10 @@
         <div class="meta day-summary" id="day-summary" hidden></div>
       </div>
       <form id="date-form" class="date-form" action="suggest-summary.html" method="get">
+        <label for="category">Category</label>
+        <select id="category" name="category" aria-label="Category">
+          <option value="">All categories</option>
+        </select>
         <button type="button" id="prev-day" aria-label="Previous day">Previous</button>
         <label for="date">Date</label>
         <input id="date" name="date" type="date" required>
@@ -29,8 +33,8 @@
         <tbody id="summary-body"></tbody>
       </table>
     </div>
-    <p class="meta"><a href="index.html">← Home</a> · <a id="detail-link" href="suggest.html">Suggestion details</a> · <a href="history.html">Ticker history</a> · <a href="backtest.html">Backtest</a> · <a href="performance.html">Weekly performance</a> · <a href="walkforward.html">Walk-forward</a> · <a href="admin.html">Admin</a></p>
+    <p class="meta"><a href="index.html">← Home</a> · <a id="detail-link" href="suggest.html">Suggestion details</a> · <a href="history.html">Ticker history</a> · <a href="backtest.html">Backtest</a> · <a href="performance.html">Weekly performance</a> · <a href="walkforward.html">Walk-forward</a> · <a href="watchlist.html">Watchlist</a> · <a href="admin.html">Admin</a></p>
   </main>
-  <script src="js/suggest-summary.js?v=20261007b"></script>
+  <script src="js/suggest-summary.js?v=20261217"></script>
 </body>
 </html>

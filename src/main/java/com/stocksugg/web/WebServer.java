@@ -205,6 +205,117 @@ public final class WebServer {
                 }
             });
 
+            config.routes.get("/api/watchlist", ctx -> {
+                try {
+                    ctx.contentType("application/json")
+                            .result(WatchlistApi.stateJson(ctx.queryParam("category")));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to load watchlist: " + e.getMessage()));
+                }
+            });
+
+            config.routes.put("/api/watchlist", ctx -> {
+                try {
+                    ctx.contentType("application/json").result(WatchlistApi.upsertItemJson(ctx.body()));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to save watchlist item: " + e.getMessage()));
+                }
+            });
+
+            config.routes.post("/api/watchlist", ctx -> {
+                try {
+                    ctx.contentType("application/json").result(WatchlistApi.upsertItemJson(ctx.body()));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to save watchlist item: " + e.getMessage()));
+                }
+            });
+
+            config.routes.post("/api/watchlist/bulk", ctx -> {
+                try {
+                    ctx.contentType("application/json").result(WatchlistApi.bulkAssignJson(ctx.body()));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to bulk-update watchlist: " + e.getMessage()));
+                }
+            });
+
+            config.routes.post("/api/watchlist/import-admin", ctx -> {
+                try {
+                    ctx.contentType("application/json").result(WatchlistApi.importAdminJson());
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to import tickers from admin: " + e.getMessage()));
+                }
+            });
+
+            config.routes.delete("/api/watchlist/{ticker}", ctx -> {
+                try {
+                    ctx.contentType("application/json")
+                            .result(WatchlistApi.deleteItemJson(ctx.pathParam("ticker")));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to delete watchlist ticker: " + e.getMessage()));
+                }
+            });
+
+            config.routes.get("/api/categories", ctx -> {
+                try {
+                    ctx.contentType("application/json").result(WatchlistApi.categoriesJson());
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to load categories: " + e.getMessage()));
+                }
+            });
+
+            config.routes.put("/api/categories", ctx -> {
+                try {
+                    ctx.contentType("application/json")
+                            .result(WatchlistApi.upsertCategoryJson(ctx.body()));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to save category: " + e.getMessage()));
+                }
+            });
+
+            config.routes.post("/api/categories", ctx -> {
+                try {
+                    ctx.contentType("application/json")
+                            .result(WatchlistApi.upsertCategoryJson(ctx.body()));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to save category: " + e.getMessage()));
+                }
+            });
+
+            config.routes.delete("/api/categories/{id}", ctx -> {
+                try {
+                    ctx.contentType("application/json")
+                            .result(WatchlistApi.deleteCategoryJson(ctx.pathParam("id")));
+                } catch (IllegalArgumentException e) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
+                } catch (Exception e) {
+                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .json(Map.of("error", "Failed to delete category: " + e.getMessage()));
+                }
+            });
+
             config.routes.post("/api/batch", ctx -> {
                 try {
                     boolean started = App.startBatchJobAsync();

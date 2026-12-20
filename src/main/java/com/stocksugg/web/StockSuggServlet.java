@@ -26,6 +26,10 @@ import java.util.stream.Collectors;
         "/api/chart/*",
         "/api/admin",
         "/api/admin/*",
+        "/api/watchlist",
+        "/api/watchlist/*",
+        "/api/categories",
+        "/api/categories/*",
         "/api/batch",
         "/api/backtest",
         "/api/backtest/*",
@@ -81,6 +85,16 @@ public final class StockSuggServlet extends HttpServlet {
 
         if ("/api/admin".equals(path)) {
             writeAdminList(resp);
+            return;
+        }
+
+        if ("/api/watchlist".equals(path)) {
+            writeWatchlistState(req, resp);
+            return;
+        }
+
+        if ("/api/categories".equals(path)) {
+            writeCategoryList(resp);
             return;
         }
 
@@ -232,8 +246,17 @@ public final class StockSuggServlet extends HttpServlet {
 
     @Override
     protected void doPut(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        if ("/api/admin".equals(req.getServletPath())) {
+        String path = req.getServletPath();
+        if ("/api/admin".equals(path)) {
             writeAdminUpsert(req, resp);
+            return;
+        }
+        if ("/api/watchlist".equals(path)) {
+            writeWatchlistUpsert(req, resp);
+            return;
+        }
+        if ("/api/categories".equals(path)) {
+            writeCategoryUpsert(req, resp);
             return;
         }
         resp.setStatus(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
@@ -272,13 +295,44 @@ public final class StockSuggServlet extends HttpServlet {
             writeAdminUpsert(req, resp);
             return;
         }
+        if ("/api/watchlist".equals(path)) {
+            String segment = extractPathSegment(req.getPathInfo());
+            if (segment == null) {
+                writeWatchlistUpsert(req, resp);
+                return;
+            }
+            if ("bulk".equalsIgnoreCase(segment)) {
+                writeWatchlistBulk(req, resp);
+                return;
+            }
+            if ("import-admin".equalsIgnoreCase(segment)) {
+                writeWatchlistImportAdmin(resp);
+                return;
+            }
+            writeJson(resp, HttpServletResponse.SC_NOT_FOUND, Map.of(
+                    "error", "Unknown watchlist path. Use POST /api/watchlist, /api/watchlist/bulk, or /api/watchlist/import-admin."));
+            return;
+        }
+        if ("/api/categories".equals(path)) {
+            writeCategoryUpsert(req, resp);
+            return;
+        }
         resp.setStatus(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
     }
 
     @Override
     protected void doDelete(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        if ("/api/admin".equals(req.getServletPath())) {
+        String path = req.getServletPath();
+        if ("/api/admin".equals(path)) {
             writeAdminDelete(req, resp);
+            return;
+        }
+        if ("/api/watchlist".equals(path)) {
+            writeWatchlistDelete(req, resp);
+            return;
+        }
+        if ("/api/categories".equals(path)) {
+            writeCategoryDelete(req, resp);
             return;
         }
         resp.setStatus(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
@@ -328,6 +382,129 @@ public final class StockSuggServlet extends HttpServlet {
         } catch (Exception e) {
             writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
                     "error", "Failed to delete admin property: " + e.getMessage()));
+        }
+    }
+
+    private static void writeWatchlistState(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        try {
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.stateJson(req.getParameter("category")));
+        } catch (IllegalArgumentException e) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to load watchlist: " + e.getMessage()));
+        }
+    }
+
+    private static void writeWatchlistUpsert(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        String body = req.getReader().lines().collect(Collectors.joining("\n"));
+        try {
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.upsertItemJson(body));
+        } catch (IllegalArgumentException e) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to save watchlist item: " + e.getMessage()));
+        }
+    }
+
+    private static void writeWatchlistBulk(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        String body = req.getReader().lines().collect(Collectors.joining("\n"));
+        try {
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.bulkAssignJson(body));
+        } catch (IllegalArgumentException e) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to bulk-update watchlist: " + e.getMessage()));
+        }
+    }
+
+    private static void writeWatchlistImportAdmin(HttpServletResponse resp) throws IOException {
+        try {
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.importAdminJson());
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to import tickers from admin: " + e.getMessage()));
+        }
+    }
+
+    private static void writeWatchlistDelete(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        String ticker = extractPathSegment(req.getPathInfo());
+        if (ticker == null) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of(
+                    "error", "Missing ticker. Use DELETE /api/watchlist/{ticker}."));
+            return;
+        }
+        try {
+            String decoded = URLDecoder.decode(ticker, StandardCharsets.UTF_8);
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.deleteItemJson(decoded));
+        } catch (IllegalArgumentException e) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to delete watchlist ticker: " + e.getMessage()));
+        }
+    }
+
+    private static void writeCategoryList(HttpServletResponse resp) throws IOException {
+        try {
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.categoriesJson());
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to load categories: " + e.getMessage()));
+        }
+    }
+
+    private static void writeCategoryUpsert(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        String body = req.getReader().lines().collect(Collectors.joining("\n"));
+        try {
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.upsertCategoryJson(body));
+        } catch (IllegalArgumentException e) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to save category: " + e.getMessage()));
+        }
+    }
+
+    private static void writeCategoryDelete(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        String id = extractPathSegment(req.getPathInfo());
+        if (id == null) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of(
+                    "error", "Missing id. Use DELETE /api/categories/{id}."));
+            return;
+        }
+        try {
+            String decoded = URLDecoder.decode(id, StandardCharsets.UTF_8);
+            resp.setStatus(HttpServletResponse.SC_OK);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.getWriter().write(WatchlistApi.deleteCategoryJson(decoded));
+        } catch (IllegalArgumentException e) {
+            writeJson(resp, HttpServletResponse.SC_BAD_REQUEST, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, Map.of(
+                    "error", "Failed to delete category: " + e.getMessage()));
         }
     }
 
