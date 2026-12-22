@@ -15,6 +15,7 @@
   const params = new URLSearchParams(window.location.search);
   const dateInput = document.getElementById("date");
   const categorySelect = document.getElementById("category");
+  const pageTitle = document.getElementById("page-title");
   const DEFAULT_PARAM_ID = "1";
   const meta = document.getElementById("meta");
   const daySummaryEl = document.getElementById("day-summary");
@@ -395,6 +396,16 @@
     return found ? found.label : catId;
   }
 
+  function updatePageTitle() {
+    const heading = selectedCategory
+      ? "Suggestion Summary (" + categoryLabel(selectedCategory) + ")"
+      : "Suggestion Summary";
+    if (pageTitle) {
+      pageTitle.textContent = heading;
+    }
+    document.title = "StockSugg — " + heading;
+  }
+
   function populateCategorySelect() {
     if (!categorySelect) {
       return;
@@ -453,6 +464,7 @@
       emptyEl.textContent = "No stock rows found for this date.";
     }
     updateDetailLink(displayDate);
+    updatePageTitle();
     renderDaySummary(daySummary(filtered));
     daySummaryEl.hidden = filtered.length === 0;
     renderRows(filtered);
